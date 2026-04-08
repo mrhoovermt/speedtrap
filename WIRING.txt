@@ -1,0 +1,156 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                     SPEED TRAP WIRING DIAGRAM                              ║
+║              ESP32 + IR Break-Beam × 2 + SSD1306 OLED                     ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ 1. POWER SYSTEM  (Solar + LiPo)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ┌──────────────┐   5–9V      ┌──────────────────┐   4.2V    ┌───────────┐
+  │  Solar Panel │ ──────────▶ │   TP4056 / CN3791 │ ────────▶ │   LiPo   │
+  │   (6V/1W+)   │             │  LiPo Charge Ctrl │           │ Battery  │
+  └──────────────┘             └──────────────────┘           │ (3.7V)   │
+                                                               └─────┬─────┘
+                                                                     │
+                                                              ┌──────▼──────┐
+                                                              │  MT3608 or  │
+                                                              │  PAM2401    │
+                                                              │ Boost →5V   │
+                                                              └──────┬──────┘
+                                                                     │ 5V
+                                                                     ▼
+                                                               ESP32  VIN
+
+  Note: Many TP4056 modules have a built-in 5V output (OUT+ / OUT-).
+        Use that directly if available, skipping the boost converter.
+        LiPo should be ≥ 1000mAh for overnight operation.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ 2. SENSOR & DISPLAY CONNECTIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  IR Sensor modules (e.g. Adafruit 2167, or generic E18-D80NK):
+    Each module is a PAIR: [Emitter] ←—IR beam—→ [Receiver]
+    Receiver output: HIGH = beam intact, LOW = beam broken
+    Typical operating voltage: 3.3V–5V
+
+
+                              ESP32 DevKit V1
+                         ┌────────────────────┐
+                    3.3V ┤ 3V3            GND ├─── GND rail ──────────────┐
+                         ┤                    ├                           │
+            OLED SDA ────┤ GPIO21 (SDA)       ├                           │
+            OLED SCL ────┤ GPIO22 (SCL)       ├                           │
+                         ┤                    ├                           │
+     IR Sensor 1 OUT ────┤ GPIO4              ├                           │
+     IR Sensor 2 OUT ────┤ GPIO5              ├                           │
+                         └────────────────────┘                           │
+                                                                          GND
+
+
+  ┌──────────────────────────────────────────────────────────────────────┐
+  │  BEAM 1 (first sensor — nearer to oncoming traffic)                  │
+  │                                                                      │
+  │   [EMITTER module]          [RECEIVER module]                        │
+  │   ┌──────────┐              ┌──────────────────┐                     │
+  │   │  IR LED  │──IR beam──▶  │  Photodetector   │                     │
+  │   │          │              │                  │                     │
+  │   │ VCC ─────┼─── 3.3V      │ VCC ─────────────┼─── 3.3V             │
+  │   │ GND ─────┼─── GND       │ GND ─────────────┼─── GND              │
+  │   └──────────┘              │ OUT ─────────────┼─── ESP32 GPIO4      │
+  │                             └──────────────────┘                     │
+  │   [← emitter and receiver face each other across the road →]         │
+  └──────────────────────────────────────────────────────────────────────┘
+
+  ┌──────────────────────────────────────────────────────────────────────┐
+  │  BEAM 2 (second sensor — exactly 1.000 m downstream of Beam 1)       │
+  │                                                                      │
+  │   [EMITTER module]          [RECEIVER module]                        │
+  │   ┌──────────┐              ┌──────────────────┐                     │
+  │   │  IR LED  │──IR beam──▶  │  Photodetector   │                     │
+  │   │          │              │                  │                     │
+  │   │ VCC ─────┼─── 3.3V      │ VCC ─────────────┼─── 3.3V             │
+  │   │ GND ─────┼─── GND       │ GND ─────────────┼─── GND              │
+  │   └──────────┘              │ OUT ─────────────┼─── ESP32 GPIO5      │
+  │                             └──────────────────┘                     │
+  └──────────────────────────────────────────────────────────────────────┘
+
+  ┌──────────────────────────────────────────────────────────────────────┐
+  │  SSD1306 OLED  (128×64, I2C)                                         │
+  │                                                                      │
+  │   ┌─────────────────────────────┐                                    │
+  │   │  GND ───────────────────────┼─── GND                             │
+  │   │  VCC ───────────────────────┼─── 3.3V                            │
+  │   │  SCL ───────────────────────┼─── ESP32 GPIO22                    │
+  │   │  SDA ───────────────────────┼─── ESP32 GPIO21                    │
+  │   └─────────────────────────────┘                                    │
+  │   I2C address: 0x3C  (some boards use 0x3D — check back of PCB)      │
+  └──────────────────────────────────────────────────────────────────────┘
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ 3. PHYSICAL LAYOUT (road-side view, top-down)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+   Direction of traffic ─────────────────────────────────────────────▶
+
+   [E1]·····IR beam 1·····[R1]        [E2]·····IR beam 2·····[R2]
+    │                      │           │                      │
+    │←──── road width ─────│           │←──── road width ─────│
+                           │           │
+                           └── 1.000 m ┘
+                             (measure
+                              precisely!)
+
+   [E] = IR Emitter module  (one side of road)
+   [R] = IR Receiver module (other side of road)
+
+   ESP32 + OLED enclosure: weatherproof box on roadside post
+   Wire run to sensors: use shielded cable, keep runs < 5 m
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ 4. QUICK REFERENCE TABLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+   Signal              ESP32 Pin    Notes
+   ─────────────────── ──────────   ──────────────────────────────────────
+   IR Receiver 1 OUT   GPIO 4       INPUT_PULLUP, FALLING edge interrupt
+   IR Receiver 2 OUT   GPIO 5       INPUT_PULLUP, FALLING edge interrupt
+   OLED SDA            GPIO 21      I2C default SDA
+   OLED SCL            GPIO 22      I2C default SCL
+   3.3V supply         3V3          Powers OLED + IR receivers
+   Ground              GND          Common ground for all modules
+   Power input         VIN          5V from boost converter / USB
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ 5. COMPONENT RECOMMENDATIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+   • ESP32:       Any DevKit V1 / WROOM-32 board
+   • IR sensors:  Adafruit #2167 (3m range) or E18-D80NK (80cm, adjustable)
+                  For outdoor use, choose modulated IR (38–56 kHz carrier)
+                  to reject sunlight interference
+   • OLED:        Generic SSD1306 128×64 I2C (0.96" or 1.3")
+   • Charge ctrl: TP4056 with protection circuit (DW01A)
+   • LiPo:        18650 cell (2000–3500mAh) or flat pack ≥1000mAh
+   • Solar panel: 6V / 1–2W minimum; 6V/3W for reliable winter operation
+   • Boost:       MT3608 (2A) or skip if TP4056 module has 5V out
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ 6. OPTIONAL PULL-DOWN RESISTORS (if sensors float)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+   If you get spurious triggers, add a 10kΩ resistor from each sensor
+   OUT pin to GND. The code uses INPUT_PULLUP, but external pull-downs
+   can help with long cable runs picking up noise.
+
+   GPIO4 ─────┬──── Sensor 1 OUT
+              │
+             [10k]
+              │
+             GND
